@@ -12,7 +12,19 @@ model:
 # AtTokens 均指当前上下文已用 token 数，在下一次模型请求前检查。
 # 它们不是剩余 token 数，也不是整局累计消耗。
 context:
-  mode: notes                # notes / summary / full
+  mode: notes                # notes / summary / full，或下面「记忆模式」里的任一种
+
+  # 记忆模式共用预算（window / mask / rag / mem0 / zep / memgpt / genagent / amem / hipporag / cogmem）：
+  # 上下文 = 系统提示 + <memory> 视图 + 最近原文 + 本步输入 + <memory-live>。
+  # window / mask 不调 LLM、没有视图，默认把三项之和全给最近原文，保证总预算相同。
+  # 各模式自己的参数见 dsh-strata 的 README 和 docs/mechanisms.md。
+  memory:
+    recentTokens: 6144        # 最近原文上限，超出后从最旧的条目开始移出
+    evictToTokens: null       # 每次移出到这个量；null 为 recentTokens 的一半（分批移出，前缀可缓存）
+    viewTokens: 1536          # <memory> 视图上限，只在移出时刷新
+    liveTokens: 512           # <memory-live> 上限，每次请求刷新（目标栏、核心记忆等）
+    topK: 8                   # 检索类方法每次取回的条数
+    maxOutputTokens: null     # 记忆写入调用的输出预算；null 继承 model.maxOutputTokens
 
   # 自主笔记与切窗：提醒 → 保存检查点 → 强制切窗。
   # 阈值顺序：remindAtTokens <= checkpointAtTokens < forceSwitchAtTokens。

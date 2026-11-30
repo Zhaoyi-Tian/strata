@@ -151,6 +151,13 @@ node dsh/run.mjs \
 旧的 token、模型和请求上限 CLI 参数已移除，统一修改配置文件，`node dsh/run.mjs --help` 可查看入口。
 自定义提示词也放在配置文件的 `context.prompts` 下；完整插件字段见相邻 `dsh-strata` 仓库的 README。
 
+## 记忆模式
+
+除 full / summary / notes 外，`context.mode` 还可以选 `window`、`mask`、`rag`、`mem0`、`zep`、`memgpt`、`genagent`、`amem`、`hipporag`、`cogmem`。
+它们在 dsh-strata 里复现各方法的核心机制，共用同一个模型、同一份记忆预算（`context.memory`，默认 8192）、同一个 BM25 检索器和同一套快照日志，
+所以成绩差异只来自记忆方式本身。需要写入记忆的模式会额外调用同一模型，`purpose` 记为 `memory-write`，计入 `maxRequests`。
+各方法的机制、提示词和与原论文的偏差见 dsh-strata 的 `docs/mechanisms.md`，CogMem 的模块与消融见 `docs/cogmem.md`。
+
 ## 极简 profile
 
 `dsh/profile.yml` 是完整的 Cordis 插件列表，由 `run.mjs` 调用官方 `dsh-app-boot` 加载。
@@ -198,8 +205,12 @@ profile.yml     本次使用的 profile 原文
 api.jsonl       每次模型请求的完整消息/工具，以及返回流、思考、usage 和耗时
 env.jsonl       每次游戏动作、反馈、内部事件、动作后的 truth；仅供评测
 sessions/       dsh 原生 Session 日志，包括原始思考、笔记、换窗和摘要
-summary.json    完成状态、成绩、调用次数、usage、错误和 Session ID
+summary.json    完成状态、成绩、调用次数（memoryCalls、callsByPurpose 按用途分开）、usage、错误和 Session ID
+memory.jsonl    记忆模式每次请求的记忆快照（视图、实时区、移出条目、方法状态），envStep 对齐 env.jsonl；full/summary/notes 为空
 ```
+
+`memory.jsonl` 的 `envStep` 是快照前已经完成的 `strata_step` 次数，即下一个动作在 `env.jsonl` 中 `step` 记录的序号。
+归因时用它区分「没记住」（信息不在当时的视图、实时区或最近原文里）和「没想起」（在，但动作没用上）。
 
 只有环境整局结束，且 runner 在下一步边界正常停止 AgentLoop，`eval_completed` 才为真并输出 `score`，
 `termination` 为 `env_done`。这里使用 dsh 的 pre-step 拒绝机制，原生 `turn/end` 的 reason 是 `blocked`；
@@ -231,7 +242,7 @@ pnpm test
 Python 测试检查路线对照、生命周期日期、名字、公开快照，以及环境与规则基线的一致性。
 内核还独立检查逐日结算、最后一天旅行和死亡边界的日期与计分，不只比较两种接口是否一致。
 Node 测试使用脚本模型，经过真实 profile、常驻 Python 环境和原生 AgentLoop，验证三种模式、
-跨窗恢复、连续摘要、思考日志、真值隔离，统一模型输出与思考配置，以及提前结束、full 超限、API 错误和请求上限的未完成判定。
+记忆模式的快照与 env 步号对齐（`tests/memory.test.mjs`）、跨窗恢复、连续摘要、思考日志、真值隔离，统一模型输出与思考配置，以及提前结束、full 超限、API 错误和请求上限的未完成判定。
 
 运行依赖安装在本地 `dsh/node_modules/`；需要重新安装时可删除它，保留源码和 lockfile。pnpm 的工具缓存由 pnpm 管理。
 对局日志保留在指定的输出目录，测试临时目录自动清理。

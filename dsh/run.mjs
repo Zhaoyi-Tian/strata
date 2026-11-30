@@ -98,7 +98,26 @@ export async function runEpisode(input = {}, { setup, signal } = {}) {
     await ctx?.fiber.dispose()
   }
   json('summary.json', result)
+  if (agent) writeMemoryLog(join(options.runDir, 'memory.jsonl'), agent.session.snapshotEvents())
   return result
+}
+
+/**
+ * Memory snapshots aligned with env.jsonl: `envStep` is the number of strata_step results before the
+ * snapshot, i.e. the index of the env `step` record the next action produces. Empty for full/summary/notes.
+ */
+function writeMemoryLog(path, events) {
+  const lines = []
+  const gameCalls = new Set()
+  let envStep = 0
+  for (const event of events) {
+    if (event.type === 'tool/call' && event.data.name === 'strata_step') gameCalls.add(event.data.callId)
+    else if (event.type === 'tool/result' && gameCalls.has(event.data.message?.toolCallId)) envStep += 1
+    else if (event.type === 'plugin:dsh-strata/memory-dump') {
+      lines.push(JSON.stringify({ envStep, seq: event.seq, ...event.data }))
+    }
+  }
+  writeFileSync(path, lines.length ? lines.join('\n') + '\n' : '')
 }
 
 /** Record task and summary requests through the same model stream hook. */
@@ -153,6 +172,9 @@ function summarizeRun(options, { game, agent, calls, error, reason, stoppedAtGam
     sessionId: agent?.session.id ?? null, daysPlayed: current?.days_played ?? 0,
     actions: game?.actions ?? 0, invalidActions: game?.invalidActions ?? 0,
     calls: calls.length, summaryCalls: calls.filter(call => call.purpose === 'compaction').length,
+    memoryCalls: calls.filter(call => call.purpose === 'memory-write').length,
+    callsByPurpose: Object.fromEntries(Object.entries(Object.groupBy(calls, call => call.purpose))
+      .map(([purpose, group]) => [purpose, group.length])),
     windows: events.filter(event => event.type === 'user/message' && event.data.source?.kind === 'context-window'
       && event.data.source?.event === 'open').length,
     usage, callsWithoutUsage: calls.filter(call => call.usage === undefined).length,
