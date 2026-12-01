@@ -35,8 +35,9 @@ export async function runEpisode(input = {}, { setup, signal } = {}) {
   positive(options.maxRequests, 'maxRequests')
   options.earlyDays ??= 20
   positive(options.earlyDays, 'earlyDays')
-  // Persist the effective summary budget instead of an unresolved inheritance marker.
+  // Persist the effective compaction output budgets instead of unresolved inheritance markers.
   options.context.summary.maxOutputTokens ??= maxOutputTokens
+  options.context.state.maxOutputTokens ??= maxOutputTokens
   if (options.config) options.config = resolve(options.config)
   const stamp = new Date().toISOString().replaceAll(':', '-')
   options.runDir = join(resolve(options.output), `${mode}-seed${options.seed}-${stamp}-${randomUUID().slice(0, 8)}`)
@@ -153,6 +154,7 @@ function summarizeRun(options, { game, agent, calls, error, reason, stoppedAtGam
     sessionId: agent?.session.id ?? null, daysPlayed: current?.days_played ?? 0,
     actions: game?.actions ?? 0, invalidActions: game?.invalidActions ?? 0,
     calls: calls.length, summaryCalls: calls.filter(call => call.purpose === 'compaction').length,
+    resets: events.filter(event => event.type === 'user/message' && event.data.source?.kind === 'context-reset').length,
     windows: events.filter(event => event.type === 'user/message' && event.data.source?.kind === 'context-window'
       && event.data.source?.event === 'open').length,
     usage, callsWithoutUsage: calls.filter(call => call.usage === undefined).length,

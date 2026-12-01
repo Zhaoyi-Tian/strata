@@ -29,7 +29,7 @@ class Scripted extends LlmAdapter {
     assert.equal(request.reasoningEffort, 'low', 'all modes and summaries share the configured reasoning effort')
     const names = request.tools.map(t => t.name)
     if (request.purpose === 'compaction') {
-      assert.equal(this.mode, 'summary')
+      assert.ok(this.mode === 'summary' || this.mode === 'state')
       block = { type: 'text', text: 'Continue the current procurement game. Past observations may be outdated.' }
     } else {
       this.normal++
@@ -68,7 +68,8 @@ class Scripted extends LlmAdapter {
       else yield { type: item.type === 'reasoning' ? 'reasoning-delta' : 'text-delta', index, text: item.text }
       yield { type: 'block-end', index, block: item }
     }
-    yield { type: 'usage', usage: { inputTokens: this.mode === 'summary' && !request.purpose ? 7000 : 1000, cacheReadTokens: 100, outputTokens: 20 } }
+    const highUsage = ['summary', 'state', 'reset', 'rag'].includes(this.mode) && !request.purpose
+    yield { type: 'usage', usage: { inputTokens: highUsage ? 7000 : 1000, cacheReadTokens: 100, outputTokens: 20 } }
     yield { type: 'finish', reason: { kind: block.type === 'tool-call' ? 'tool-calls' : 'stop' } }
   }
 }
@@ -79,7 +80,13 @@ async function trial(mode, behavior, check, extra = {}) {
     const result = await runEpisode({
       model: { provider: 'scripted', maxOutputTokens: 1536, reasoningEffort: 'low' },
       output, config: join(projectRoot, 'config/dsh-smoke.toml'),
-      context: { mode, summary: { compactAtTokens: 6144 } }, ...extra,
+      context: {
+        mode,
+        summary: { compactAtTokens: 6144 },
+        state: { compactAtTokens: 6144 },
+        reset: { resetAtTokens: 6144 },
+        rag: { resetAtTokens: 6144 },
+      }, ...extra,
     }, { setup(ctx) {
       ctx.inject(['llm'], child => child.llm.registerAdapter(['scripted'], new Scripted(child, mode, behavior)))
     } })
@@ -87,7 +94,7 @@ async function trial(mode, behavior, check, extra = {}) {
   } finally { rmSync(output, { recursive: true, force: true }) }
 }
 
-for (const mode of ['full', 'summary', 'notes']) {
+for (const mode of ['full', 'reset', 'summary', 'state', 'rag', 'notes']) {
   test(`${mode}: real profile, persistent Env, native tools and durable reasoning`, async () => {
     await trial(mode, undefined, result => {
       assert.equal(result.eval_completed, true, result.error)
@@ -98,12 +105,14 @@ for (const mode of ['full', 'summary', 'notes']) {
       assert.equal(result.score.overall, 0) // scripted model always skips
       assert.equal(result.invalidActions, mode === 'notes' ? 1 : 0)
       assert.ok(result.usage.cacheReadTokens > 0)
-      assert.equal(result.summaryCalls > 0, mode === 'summary')
+      assert.equal(result.summaryCalls > 0, mode === 'summary' || mode === 'state')
+      assert.equal(result.resets > 0, mode === 'reset' || mode === 'rag')
       assert.equal(result.windows > 1, mode === 'notes')
       const env = rows(join(result.runDir, 'env.jsonl'))
       const settings = JSON.parse(readFileSync(join(result.runDir, 'config.json'), 'utf8'))
       assert.equal(settings.model.maxOutputTokens, 1536)
       assert.equal(settings.context.summary.maxOutputTokens, 1536)
+      assert.equal(settings.context.state.maxOutputTokens, 1536)
       assert.equal(settings.context.mode, mode)
       assert.equal(env.filter(e => e.kind === 'start').length, 1, 'context switches never reset the Env')
       assert.equal(env.filter(e => e.kind === 'continue').length, 1)
@@ -115,7 +124,7 @@ for (const mode of ['full', 'summary', 'notes']) {
   })
 }
 
-for (const mode of ['full', 'summary', 'notes']) {
+for (const mode of ['full', 'reset', 'summary', 'state', 'rag', 'notes']) {
   test(`${mode}: opening feedback reaches the first request and is appended once`, async () => {
     const dir = mkdtempSync(join(root, 'opening-'))
     const config = join(dir, 'part-a.toml')
@@ -149,10 +158,12 @@ for (const mode of ['full', 'summary', 'notes']) {
         const sessionFile = readdirSync(sessionRoot, { recursive: true }).find(name => name.endsWith('session.v4.jsonl'))
         assert.ok(sessionFile)
         const openings = rows(join(sessionRoot, sessionFile)).filter(event => event.type === 'user/message'
+          && event.data.source?.kind !== 'rag-recall'
           && textOf({ messages: [event.data] }).includes(initial.feedback))
         assert.equal(openings.length, 1, 'death, compaction and context switches never append the opening again')
         assert.equal(env.filter(record => record.kind === 'continue').length, 1, 'the run covers rebirth')
-        assert.equal(result.summaryCalls > 0, mode === 'summary')
+        assert.equal(result.summaryCalls > 0, mode === 'summary' || mode === 'state')
+        assert.equal(result.resets > 0, mode === 'reset' || mode === 'rag')
         assert.equal(result.windows > 1, mode === 'notes')
       }, { config })
     } finally { rmSync(dir, { recursive: true, force: true }) }

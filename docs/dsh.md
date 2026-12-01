@@ -54,7 +54,7 @@ Part A 使用 `--config config/part-a.toml`，五项机制可独立开关，详�
 `run.json` 记录实际机制配置及协议：全关为 `daily-orders-v2`，启用机制为 `part-a-v2`（v1 见 tag `part-a-v1`）。
 最终 `score.mechanisms.prospective` 单列传话成绩，采购分数口径保持不变。
 
-切换上下文模式只改 `--mode`：`full`、`summary`、`notes`。每次都新建一局和一个 Session；不能把同一局中途改成另一种模式作为对照。
+切换上下文模式只改 `--mode`：`full`、`reset`、`summary`、`state`、`rag`、`notes`。每次都新建一局和一个 Session；不能把同一局中途改成另一种模式作为对照。
 不需要先启动交互式 dsh，也不需要安装到 `$DSH_HOME`。
 
 ## 统一实验配置
@@ -77,7 +77,7 @@ model:
 # AtTokens 均指当前上下文已用 token 数，在下一次模型请求前检查。
 # 它们不是剩余 token 数，也不是整局累计消耗。
 context:
-  mode: notes                # notes / summary / full
+  mode: notes                # notes / summary / state / rag / reset / full
 
   # 自主笔记与切窗：提醒 → 保存检查点 → 强制切窗。
   # 阈值顺序：remindAtTokens <= checkpointAtTokens < forceSwitchAtTokens。
@@ -91,27 +91,51 @@ context:
     compactAtTokens: 81920    # 触发压缩；null 表示按模型可用容量
     maxOutputTokens: null     # null 继承 model.maxOutputTokens；可单独限制摘要输出（含思考）
 
+  # 结构化状态台账：达到阈值后把当前历史整理成三栏台账（待办 / 逐日记录 / 人物村落画像）替换历史。
+  state:
+    compactAtTokens: 81920
+    maxOutputTokens: null
+
+  # 原文归档与按需召回：达到阈值后归档旧步原文（保留最近一步纯文本），窗内每步在尾部增量附带新命中块。
+  rag:
+    resetAtTokens: 81920
+    topK: 8
+    maxRecallTokens: 2048
+
+  # 清空切窗基线：达到阈值后清空早期对话（保留最近一步纯文本衔接），不调额外模型。
+  reset:
+    resetAtTokens: 81920
+
   # 全上下文：保留完整历史，达到阈值就结束实验并记为未完成。
   full:
     stopAtTokens: 81920       # null 表示不设插件阈值，由模型 API 容量限制
 
 # 三、运行限制：防止一局无限调用；达到上限记为未完成。
 maxRequests: 10000            # 包含正常模型请求和摘要请求
+
+# 四、计分：第二世起，每世头几天单独算一个「重生后」成单率（和 stratabench --early 同义）。
+earlyDays: 20
 ```
 
 | 字段 | 语义 |
 | --- | --- |
-| `model.id` / `provider` | 模型 ID 与 dsh provider，三种模式共用 |
-| `model.reasoningEffort` | 思考强度：`off / low / high / max`，也用于摘要调用 |
-| `model.maxOutputTokens` | 每次模型调用的总输出预算，包含思考、回答及工具调用；三种模式共用 |
-| `context.mode` | `notes / summary / full`，每次实验选择一种 |
+| `model.id` / `provider` | 模型 ID 与 dsh provider，所有模式共用 |
+| `model.reasoningEffort` | 思考强度：`off / low / high / max`，也用于压缩调用 |
+| `model.maxOutputTokens` | 每次模型调用的总输出预算，包含思考、回答及工具调用；所有模式共用 |
+| `context.mode` | `notes / summary / state / rag / reset / full`，每次实验选择一种 |
 | `context.notes.remindAtTokens` | 当前上下文用到多少 token 时，提醒准备记笔记和换窗 |
 | `context.notes.checkpointAtTokens` | 用到多少 token 时，要求立即保存检查点并主动换窗 |
 | `context.notes.forceSwitchAtTokens` | 用到多少 token 时强制换窗；`null` 使用模型可用容量 |
-| `context.summary.compactAtTokens` | 用到多少 token 时压缩全部当前历史；`null` 使用模型可用容量 |
-| `context.summary.maxOutputTokens` | 摘要调用的输出预算；默认 `null`，继承 `model.maxOutputTokens`，需要时单独覆盖 |
+| `context.summary.compactAtTokens` | 用到多少 token 时生成全文摘要替换历史；`null` 使用模型可用容量 |
+| `context.summary.maxOutputTokens` | 摘要调用的输出预算；默认 `null`，继承 `model.maxOutputTokens` |
+| `context.state.compactAtTokens` | 用到多少 token 时生成三栏状态台账替换历史；`null` 使用模型可用容量 |
+| `context.state.maxOutputTokens` | 状态台账调用的输出预算；默认 `null`，继承 `model.maxOutputTokens` |
+| `context.rag.resetAtTokens` | 用到多少 token 时归档各步原文并切窗；`null` 使用模型可用容量 |
+| `context.rag.topK` / `maxRecallTokens` | `rag` 每步最多召回的归档块数与 `<retrieved-history>` token 上限 |
+| `context.reset.resetAtTokens` | 用到多少 token 时清空早期历史（保留最近一步纯文本）；`null` 使用模型可用容量 |
 | `context.full.stopAtTokens` | 用到多少 token 时结束实验，记为上下文超限、`score: null`；`null` 时不设插件阈值 |
-| `maxRequests` | 整局模型请求次数上限，包含摘要调用；达到上限记为未完成 |
+| `maxRequests` | 整局模型请求次数上限，包含压缩调用；达到上限记为未完成 |
+| `earlyDays` | 第二世起每世开头统计重生适应成单率的天数 |
 
 `AtTokens` 都是**当前上下文已用量的绝对阈值**。不是剩余量，也不是整局累计 token 消耗。
 按服务商 usage 加新增内容估算，在下一次正常请求前检查已有上下文，再追加本步新输入；不会把请求裁成某个精确长度。
@@ -168,7 +192,7 @@ node dsh/run.mjs \
 
 | 模式 | 工具 |
 | --- | --- |
-| `full`、`summary` | `strata_step` |
+| `full`、`reset`、`summary`、`state`、`rag` | `strata_step` |
 | `notes` | `strata_step` 加上下文插件的 10 个笔记、历史和换窗工具 |
 
 没有 shell、文件读写、Web、MCP、技能、子代理、todo、自动标题、PTC、官方 compaction、结果裁剪、spill 或图像 offload。
@@ -197,8 +221,8 @@ config.json     最终生效的模型、上下文配置和请求上限（摘要�
 profile.yml     本次使用的 profile 原文
 api.jsonl       每次模型请求的完整消息/工具，以及返回流、思考、usage 和耗时
 env.jsonl       每次游戏动作、反馈、内部事件、动作后的 truth；仅供评测
-sessions/       dsh 原生 Session 日志，包括原始思考、笔记、换窗和摘要
-summary.json    完成状态、成绩、调用次数、usage、错误和 Session ID
+sessions/       dsh 原生 Session 日志，包括原始思考、笔记、换窗、摘要、状态台账与归档召回片段（供轨迹归因）
+summary.json    完成状态、成绩、调用次数（summaryCalls / resets / windows）、usage、错误和 Session ID
 ```
 
 只有环境整局结束，且 runner 在下一步边界正常停止 AgentLoop，`eval_completed` 才为真并输出 `score`，
@@ -230,8 +254,8 @@ pnpm test
 
 Python 测试检查路线对照、生命周期日期、名字、公开快照，以及环境与规则基线的一致性。
 内核还独立检查逐日结算、最后一天旅行和死亡边界的日期与计分，不只比较两种接口是否一致。
-Node 测试使用脚本模型，经过真实 profile、常驻 Python 环境和原生 AgentLoop，验证三种模式、
-跨窗恢复、连续摘要、思考日志、真值隔离，统一模型输出与思考配置，以及提前结束、full 超限、API 错误和请求上限的未完成判定。
+Node 测试使用脚本模型，经过真实 profile、常驻 Python 环境和原生 AgentLoop，验证六种模式、
+跨窗恢复、连续压缩与归档召回、思考日志、真值隔离，统一模型输出与思考配置，以及提前结束、full 超限、API 错误和请求上限的未完成判定。
 
 运行依赖安装在本地 `dsh/node_modules/`；需要重新安装时可删除它，保留源码和 lockfile。pnpm 的工具缓存由 pnpm 管理。
 对局日志保留在指定的输出目录，测试临时目录自动清理。

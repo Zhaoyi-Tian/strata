@@ -12,7 +12,7 @@ model:
 # AtTokens 均指当前上下文已用 token 数，在下一次模型请求前检查。
 # 它们不是剩余 token 数，也不是整局累计消耗。
 context:
-  mode: notes                # notes / summary / full
+  mode: notes                # notes / summary / state / rag / reset / full
 
   # 自主笔记与切窗：提醒 → 保存检查点 → 强制切窗。
   # 阈值顺序：remindAtTokens <= checkpointAtTokens < forceSwitchAtTokens。
@@ -25,6 +25,21 @@ context:
   summary:
     compactAtTokens: 81920    # 触发压缩；null 表示按模型可用容量
     maxOutputTokens: null     # null 继承 model.maxOutputTokens；可单独限制摘要输出（含思考）
+
+  # 结构化状态台账：达到阈值后把当前历史整理成三栏台账（待办 / 逐日记录 / 人物村落画像）替换历史。
+  state:
+    compactAtTokens: 81920
+    maxOutputTokens: null
+
+  # 原文归档与按需召回：达到阈值后归档旧步原文（保留最近一步纯文本），窗内每步在尾部增量附带新命中块。
+  rag:
+    resetAtTokens: 81920
+    topK: 8
+    maxRecallTokens: 2048
+
+  # 清空切窗基线：达到阈值后清空早期对话（保留最近一步纯文本衔接），不调额外模型。
+  reset:
+    resetAtTokens: 81920
 
   # 全上下文：保留完整历史，达到阈值就结束实验并记为未完成。
   full:

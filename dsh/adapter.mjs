@@ -94,7 +94,8 @@ export async function apply(ctx, options) {
       + `下面动作说明里的“每一步只回一个动作”约束 strata_step 的 action 字段。实际请调用 strata_step 工具，`
       + `不要用普通文字代替动作。\n`
       + `请持续操作到 strata_step 返回“整局结束”，再给最终答复。死亡与重生由环境自动推进。\n\n`
-      + initial.instructions,
+      + initial.instructions
+      + `\n\n切记：每一轮必须调用 strata_step 工具提交动作，切勿只输出普通文字（直接输出文字会导致对局中断）。`,
   })
   ctx.systemPrompt.context({
     name: 'strata-current', order: 0, required: true, interpolate: false,
