@@ -1,0 +1,11 @@
+# 纯抽象皮：名字、特质、台词都是没有含义的记号，世界和默认配置一模一样（同一个 seed，每一天发生的事都相同）。
+# 用来做换皮对比：规则基线在两张皮上成绩逐日相同，LLM 的成绩要是不一样，差的就是皮。
+# 机制、失手、变故、户的台词抽象皮里都有，打开哪一项都可以对比。
+# 皮由 python -m strata.worldview abstract -o config/worldview-abstract.toml 生成，不要手改。
+# 用法：uv run python -m strata.env --config config/abstract.toml
+#       node dsh/run.mjs --config config/abstract.toml ...
+
+worldview = "config/worldview-abstract.toml"
+
+[mechanisms.rumor]      # 传闻的人可不可信看哪样特质：抽象皮里「守不守信」叫 TB
+credibility_slot = "TB"

@@ -94,6 +94,18 @@ Part A 的 [首轮正式运行结果](docs/experiments/part-a-2026-11-26.md)记�
 
 这些基线都采用短视决策，不会为了以后主动打听，因此全知基线也不等于最优策略。
 
+## 换皮
+
+世界观只是一层皮：换了皮，世界和每一天发生的事都不变，规则基线的成绩逐日相同。LLM 的成绩要是变了，差的就是皮。
+
+```bash
+uv run python -m strata.worldview check config/worldview.toml                 # 查一份世界观能不能用
+uv run python -m strata.worldview abstract -o config/worldview-abstract.toml  # 纯抽象皮，不用 LLM
+uv run python -m strata.worldview generate --theme "深海空间站" -o config/worldview-station.toml   # 要 DEEPSEEK_API_KEY
+```
+
+一份完整的世界观除了基础台词，还有户、失手、变故和 Part A 五项机制的台词与说明（`[lines]`、`[mechanism_text]`），`check` 默认都查。`generate` 让 LLM 照着默认世界观按主题重写：特质的个数、可见性、取值个数、口信和闲聊的条数不能变，写得不合格会把问题告诉它重写；写完再做一次回读，把台词念给 LLM，看它读不读得出任务要什么、这一单成没成。`config/abstract.toml` 是用纯抽象皮的配置。
+
 ## 目录
 
 ```text
