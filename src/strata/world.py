@@ -94,6 +94,12 @@ class World:
         self._mark(n, s, before)
         self.shocks.append((self.day, n, s, value))
 
+    def home(self, n) -> int:
+        """n 在哪个村：人（以及村以下的任何节点）往上找到村这一层。"""
+        while self.depth[n] > 1:
+            n = self.parent[n]
+        return n
+
     def chain(self, n) -> list[int]:
         """从最上层到 n 的一串节点。"""
         out = [n]
