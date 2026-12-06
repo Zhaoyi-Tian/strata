@@ -5,15 +5,20 @@
   重抽：有一个时钟，时钟响时，以概率 mu 换成自己的一个值，否则改回随上一层。
 快慢：人的时钟平均隔 tau ~ tau·ratio 天响一次，村再慢 ratio 倍，地区再慢 ratio 倍；具体落在哪，因节点而异。
 真值可追溯：任何时刻都能查到一个值由哪个节点决定（source），以及它上次变是哪天（since）。只给评测用，不影响规律。
+变故（默认关）：宗旨之外唯一的例外。一个地区或一个村突然在一样特质上整个换了样，底下的人全都跟着变；
+之后各人照常按自己的时钟慢慢再分化。哪天哪里出变故按 seed、世界日和节点固定，不动世界自己的随机数。
 """
 
 import random
 
 
 class World:
-    def __init__(self, seed, slots: dict, size, tau, ratio, mu):
-        """slots：槽位名 -> 取值列表；size：地区数、每个地区几个村、每个村几个人。"""
-        self.rng = random.Random(seed)
+    def __init__(self, seed, slots: dict, size, tau, ratio, mu, shock=(0, 0)):
+        """slots：槽位名 -> 取值列表；size：地区数、每个地区几个村、每个村几个人；shock：每天每个地区、每个村出变故的概率。"""
+        self.seed, self.rng = seed, random.Random(seed)
+        if len(shock) >= len(size) or any(type(x) not in (int, float) or not 0 <= x <= 1 for x in shock):
+            raise ValueError("world.shock must be one probability per layer above people")
+        self.shock, self.shocks = tuple(shock), []              # shocks：出过的变故 (哪天, 节点, 槽位, 新值)
         self.slots = {k: tuple(v) for k, v in slots.items()}
         self.mu, self.parent, self.depth = mu, [], []
         regions, villages, people = size
@@ -66,9 +71,28 @@ class World:
                 if self.rng.random() < 1 / t:
                     before = [self.value(m, s) for m in self.below[n]]
                     self.own[s][n] = self._draw(n, s)
-                    for m, v in zip(self.below[n], before, strict=True):
-                        if self.value(m, s) != v:
-                            self.since[s][m] = self.day
+                    self._mark(n, s, before)
+        for n, d in enumerate(self.depth):
+            if d < len(self.shock) and self.shock[d]:
+                rng = random.Random(f"{self.seed}:shock:{self.day}:{n}")
+                if rng.random() < self.shock[d]:
+                    self._shock(n, rng)
+
+    def _mark(self, n, s, before):
+        for m, v in zip(self.below[n], before, strict=True):
+            if self.value(m, s) != v:
+                self.since[s][m] = self.day
+
+    def _shock(self, n, rng):
+        """变故：n 在随便一样特质上换成一个和现在不同的值，底下所有节点都改回随上一层。"""
+        s = rng.choice(list(self.slots))
+        before = [self.value(m, s) for m in self.below[n]]
+        value = rng.choice([v for v in self.slots[s] if v != before[0]])
+        for m in self.below[n]:
+            self.own[s][m] = None
+        self.own[s][n] = value
+        self._mark(n, s, before)
+        self.shocks.append((self.day, n, s, value))
 
     def chain(self, n) -> list[int]:
         """从最上层到 n 的一串节点。"""
