@@ -20,6 +20,8 @@ def random_cfg(rng):
     cfg["game"].update(lives=rng.randint(1, 3), life=rng.randint(1, 6), gap=rng.randint(0, 5), seed=rng.randint(0, 999))
     cfg["game"]["noise"] = rng.choice([0, 0, 0.3, 1])           # 世界的扩展：失手、变故，和机制随便搭
     cfg["world"]["shock"] = rng.choice([[0, 0], [0, 0], [0.1, 0.3], [1]])
+    if rng.random() < 0.3:                                      # 四层：村和人之间多一层户
+        cfg["world"]["size"].insert(2, rng.randint(1, 3))
     for name in NAMES:                                                         # 两份世界观都有机制的台词
         m = cfg["mechanisms"][name]
         m["enabled"] = rng.random() < 0.5

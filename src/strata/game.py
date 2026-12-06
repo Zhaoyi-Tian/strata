@@ -76,6 +76,8 @@ class Game:
         validate_view(cfg, self.mechanisms)
         if any(self.world.shock) and not isinstance(cfg["view"]["lines"].get("shock"), str):
             raise ValueError("worldview missing lines.shock")
+        if self.world.layers == 4 and not (cfg["view"].get("houses") and isinstance(cfg["view"]["lines"].get("house"), str)):
+            raise ValueError("worldview missing houses or lines.house")
         self.phase: Literal["new", "go", "choose", "death", "done"] = "new"
         self.life, self.here, self.order, self.stalls = 0, None, None, {}
         self.log: list[bool] = []                               # 当前世已结算的每天；结束时加入 lives
@@ -92,7 +94,7 @@ class Game:
     @property
     def features(self) -> list[str]:
         """世界本身打开了哪些扩展；世界观的 [mechanism_text.rules] 里有同名的说明就放进常驻说明。"""
-        return ["noise"] * bool(self.noise) + ["shock"] * any(self.world.shock)
+        return ["houses"] * (self.world.layers == 4) + ["noise"] * bool(self.noise) + ["shock"] * any(self.world.shock)
 
     def shown(self, person) -> dict:
         """某人今天这一单的表现：每样隐藏特质以 noise 的概率和本性不一样（失手）。
