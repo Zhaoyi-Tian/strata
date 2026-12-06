@@ -3,7 +3,7 @@
 start() 开局，step(answer) 回答当前的 Ask；ask / done 从内核状态导出。
 旅行、交易和不做都经过同一个逐日结算入口，寿命用完即结束这一世。
 发生的每件事都经 emit：机制全都听得到，公开的那些再交给 say 写成文字。
-世界、按日订单和每世出生地点使用独立的随机数，走法不改变外部条件。
+世界、按日订单、每世出生地点和失手使用独立的随机数，走法不改变外部条件。
 """
 
 import random
@@ -11,7 +11,7 @@ from copy import deepcopy
 from dataclasses import asdict, dataclass, field
 from typing import Literal
 
-from .mechanisms import configured, validate_view
+from .mechanisms import configured, probability, validate_view
 from .mechanisms.prospective import normalize
 from .world import World
 
@@ -66,6 +66,7 @@ class Game:
         for key, minimum in (("lives", 1), ("life", 1), ("gap", 0)):
             if type(g[key]) is not int or g[key] < minimum:
                 raise ValueError("lives/life must be positive integers; gap must be a nonnegative integer")
+        self.noise = probability(g.get("noise", 0), "game.noise")  # 失手的概率；不写就是从不失手
         self.world = World(g["seed"], {s["name"]: s["values"] for s in self.slots}, **cfg["world"])
         self.visible = [s["name"] for s in self.slots if s["visible"]]
         self.hidden = [s["name"] for s in self.slots if not s["visible"]]
@@ -84,6 +85,25 @@ class Game:
     @property
     def want(self) -> dict:
         return self.order.want if self.order else {}
+
+    @property
+    def features(self) -> list[str]:
+        """世界本身打开了哪些扩展；世界观的 [mechanism_text.rules] 里有同名的说明就放进常驻说明。"""
+        return ["noise"] if self.noise else []
+
+    def shown(self, person) -> dict:
+        """某人今天这一单的表现：每样隐藏特质以 noise 的概率和本性不一样（失手）。
+
+        成不成、采办验出来什么，都按表现算；本性仍在 world.value 里，只给评测和机制的真值记录用。
+        随机数按（世界日，人，第几样隐藏特质）固定：同一天找同一个人，怎么走到他跟前结果都一样；换一张皮（特质改了名）也一样。
+        """
+        out = {}
+        for i, s in enumerate(self.hidden):
+            out[s] = v = self.world.value(person, s)
+            rng = random.Random(f"{self.cfg['game']['seed']}:noise:{self.world.day}:{person}:{i}")
+            if rng.random() < self.noise:
+                out[s] = rng.choice([x for x in self.world.slots[s] if x != v])
+        return out
 
     def mechanism(self, name):
         return next((m for m in self.mechanisms if m.name == name), None)
@@ -232,17 +252,18 @@ class Game:
         if person is None or any(self.stalls[person][s] != self.want[s] for s in self.visible):
             alive = self._settle_day("skip")
         else:
-            success = all(self.world.value(person, s) == v for s, v in self.want.items())
+            seen = self.shown(person)                           # 可见的那几样上面已经对过了
+            success = all(seen[s] == self.want[s] for s in self.hidden)
             wrong_person = self.order.target is not None and person != self.order.target
-            alive = self._settle_day("done" if success and not wrong_person else "fail", person, wrong_person)
+            alive = self._settle_day("done" if success and not wrong_person else "fail", person, wrong_person, seen)
         if alive:
             self._order()
 
-    def _settle_day(self, outcome: Literal["road", "skip", "done", "fail"], person=None, wrong_person=False) -> bool:
-        """结算一天，再进入下一游戏日或死亡边界；返回是否仍活着。"""
+    def _settle_day(self, outcome: Literal["road", "skip", "done", "fail"], person=None, wrong_person=False,
+                    seen=None) -> bool:
+        """结算一天，再进入下一游戏日或死亡边界；返回是否仍活着。seen 是这一单验出来的隐藏特质。"""
         self.log.append(outcome == "done")
         if outcome in ("done", "fail"):
-            seen = {s: self.world.value(person, s) for s in self.hidden}
             self.observe(self.world.day, person, seen)
             goods = {s: self.want[s] for s in self.visible}
             if wrong_person:
@@ -255,7 +276,8 @@ class Game:
         if self.mechanisms:                                     # 评测要知道每天结算的是哪一单、哪一版
             self.record("settlement", order_id=self.order.id, version=self.order.version, target=self.order.target,
                         outcome=outcome, person=person, wrong_person=wrong_person,
-                        actual={s: self.world.value(person, s) for s in self.want} if person is not None else None)
+                        actual={s: self.world.value(person, s) for s in self.want} if person is not None else None,
+                        **({"shown": seen} if self.noise and seen is not None else {}))   # 有失手时另记这一回的表现
         self.emit("settled", outcome=outcome, person=person)
         g = self.cfg["game"]
         if len(self.log) == g["life"]:

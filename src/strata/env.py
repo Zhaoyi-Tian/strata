@@ -73,7 +73,7 @@ class Env:
         active = [m.name for m in self.game.mechanisms if m.name]
         intro = self.cfg["view"].get("part_a_intro", self.cfg["view"]["intro"]) if active else self.cfg["view"]["intro"]
         rules = self.cfg["view"].get("mechanism_text", {}).get("rules", {})
-        extras = [rules[name] for name in active if name in rules]
+        extras = [rules[name] for name in (*self.game.features, *active) if name in rules]
         return "\n\n".join([intro, scoring, self.view.map(), ACTIONS, *extras])
 
     def reset(self) -> str:
