@@ -18,14 +18,13 @@ def random_cfg(rng):
     cfg["world"].update(size=[rng.randint(1, 3), rng.randint(1, 3), rng.randint(1, 6)], tau=rng.choice([1, 10, 50]),
                         ratio=rng.choice([1, 5, 10]), mu=rng.choice([0, 0.3, 1]))
     cfg["game"].update(lives=rng.randint(1, 3), life=rng.randint(1, 6), gap=rng.randint(0, 5), seed=rng.randint(0, 999))
-    if len([s for s in cfg["view"]["slots"] if not s["visible"]]) == 1:       # 机制的台词只写在默认世界观里
-        for name in NAMES:
-            m = cfg["mechanisms"][name]
-            m["enabled"] = rng.random() < 0.5
-            if "rate" in m:
-                m["rate"] = rng.choice([0, 0.3, 1])
-        cfg["mechanisms"]["rumor"].update(min_delay=rng.randint(0, 2), max_delay=rng.randint(2, 6),
-                                          all_truthful=rng.random() < 0.5)
+    for name in NAMES:                                                         # 两份世界观都有机制的台词
+        m = cfg["mechanisms"][name]
+        m["enabled"] = rng.random() < 0.5
+        if "rate" in m:
+            m["rate"] = rng.choice([0, 0.3, 1])
+    cfg["mechanisms"]["rumor"].update(min_delay=rng.randint(0, 2), max_delay=rng.randint(2, 6),
+                                      all_truthful=rng.random() < 0.5)
     return cfg
 
 
