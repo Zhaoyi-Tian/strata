@@ -1,0 +1,57 @@
+intro = "这是一个由地区、村、人组成的世界。每个人有几样特质：TA 走到跟前就看得见，TB 要和他做过一单才知道。\n每天你在昨天所在的村醒来，接到一个任务：找一个特质符合要求的人做一单。别村的人现在什么样，只能凭记忆。\n同一地区里换村，当天就到；去别的地区，路上要走一天。\n人的特质会变，村的会变，地区的也会变，只是越大的变得越慢。\n一世到头，世界照常运转；你会在随便哪个村重新开始，之前的事都还记得。"
+part_a_intro = "这是一个由地区、村、人组成的世界。每个人有几样特质：TA 走到跟前就看得见，TB 要和他做过一单才知道。\n每天你接到一个任务：找一个特质符合要求的人做一单。任务有时直接说要求，有时只用以前的一单或以前的一个任务来指人，途中还可能改。\n你还会听到关于别人的消息，消息可能不准，也可能已经过时；别人托你带的话，要走到那个地方才能带到。\n同一地区里换村，当天就到；去别的地区，路上要走一天。\n一世到头，世界照常运转；你重新开始时，之前的事都还记得，但它们未必还对。"
+
+regions = ["RA", "RB", "RC", "RD"]
+villages = ["VA", "VB", "VC", "VD", "VE", "VF", "VG", "VH", "VI", "VJ", "VK", "VL"]
+people = ["PA", "PB", "PC", "PD", "PE", "PF", "PG", "PH", "PI", "PJ", "PK", "PL", "PM", "PN", "PO", "PP", "PQ", "PR", "PS", "PT", "PU", "PV", "PW", "PX", "PY", "PZ", "PAA", "PAB", "PAC", "PAD", "PAE", "PAF", "PAG", "PAH", "PAI", "PAJ", "PAK", "PAL", "PAM", "PAN", "PAO", "PAP", "PAQ", "PAR", "PAS", "PAT", "PAU", "PAV", "PAW", "PAX", "PAY", "PAZ", "PBA", "PBB", "PBC", "PBD", "PBE", "PBF", "PBG", "PBH", "PBI", "PBJ", "PBK", "PBL", "PBM", "PBN", "PBO", "PBP", "PBQ", "PBR", "PBS", "PBT", "PBU", "PBV", "PBW", "PBX", "PBY", "PBZ", "PCA", "PCB", "PCC", "PCD", "PCE", "PCF", "PCG", "PCH", "PCI", "PCJ", "PCK", "PCL", "PCM", "PCN", "PCO", "PCP", "PCQ", "PCR", "PCS", "PCT", "PCU", "PCV", "PCW", "PCX", "PCY", "PCZ", "PDA", "PDB", "PDC", "PDD", "PDE", "PDF", "PDG", "PDH"]
+houses = ["HA", "HB", "HC", "HD", "HE", "HF", "HG", "HH", "HI", "HJ", "HK", "HL", "HM", "HN", "HO", "HP", "HQ", "HR", "HS", "HT", "HU", "HV", "HW", "HX", "HY", "HZ", "HAA", "HAB", "HAC", "HAD", "HAE", "HAF", "HAG", "HAH", "HAI", "HAJ", "HAK", "HAL", "HAM", "HAN"]
+
+[[slots]]
+name = "TA"
+values = ["TAa", "TAb", "TAc"]
+visible = true
+
+[[slots]]
+name = "TB"
+values = ["TBa", "TBb"]
+visible = false
+
+[lines]
+map = "地图——{map}。"
+order = "第 {day} 天，你在{village}。任务：找一个 TA 是{TA}、TB 是{TB} 的人做一单。"
+walk = "你走到{village}。"
+travel = "你去{village}，路上走了 {days} 天。"
+stall = "{person}：TA 是{TA}"
+house = "{house} 这一户——{stalls}"
+done = "你和{person}做了一单。结果：TB 是{TB}。成了。"
+fail = "你和{person}做了一单。结果：TB 是{TB}。没成。"
+skip = "今天没有合适的人，没做。"
+death = "这一世结束了。世界又过了 {gap} 天。"
+rebirth = "第 {life} 世开始。之前的事，你都还记得。"
+shock = "消息：{place}变了，现在那里{claim}。"
+rumor = "{speaker}说：‘听说世界第 {statement_day} 天，{village}的{person}{claim}。这是听来的。’"
+reference_order = "第 {day} 天，你在{village}。任务：找{reference}做一单，要 {goods}，条件是 {conditions}。"
+reference_transaction = "世界第 {day} 天和你做了一单（{value}）的那个人"
+reference_previous = "世界第 {day} 天那个任务指定的人"
+revision_unref = "任务改了：不要 {old}，改要 {new}。不必再找{reference}，找任一满足 {conditions} 的人。"
+revision_open = "任务改了：不要 {old}，改要 {new}。仍要满足 {conditions}。"
+wrong_person = "你和{person}做了一单（{goods}），结果：{traits}。没成：这不是任务指定的人。"
+commission = "{speaker}托你：下次到了{village}，告诉{person}：{message}。到了之后先带话，再做当天的任务。"
+message_delivered = "{person}收到了。你可以继续今天的任务。"
+chatter = "{speaker}说了一句无关的话：‘{message}’"
+
+[mechanism_text]
+messages = ["MA", "MB", "MC", "MD", "ME"]
+chatter = ["XA 和 YA 没有关系。", "XB 和 YB 没有关系。", "XC 和 YC 没有关系。", "XD 和 YD 没有关系。"]
+claims = { TB = "的 TB 是{value}" }
+shocks = { TA = "人人 TA 是{value}", TB = "人人 TB 是{value}" }
+
+[mechanism_text.rules]
+houses = "村里的人分成几户，同一户的人排在一起报给你。同一户的人往往特质相同；户的特质也会变，比人慢，比村快。"
+noise = "做一单时，对方偶尔会表现得和平时不一样。一次的结果不能全信，要把几次合起来看。"
+shock = "一个地区或一个村偶尔会突然整个改变，那里的人全都跟着变。你活着的时候，哪里发生了这种改变，当天就有消息；这种消息是准确的。一世结束之后发生的改变，没有人告诉你。"
+rumor = "听来的消息会说明是谁说的、说的是世界哪一天的事。消息可能是假的，也可能传到时已经过时；亲自做一单得到的结果才是当时的直接观察。"
+reference_orders = "有些任务只用以前的一单或以前的任务来指人。必须找它所指的那个人，其余要求也要满足。世界日期贯穿各世，不会归零。"
+revisions = "任务在完成前可能改，最新的要求生效。如果动作之后出现了新的任务内容，这次动作没有执行，请重新选择。"
+prospective = "还可以输入：传话 <人名> <口信>。只能向当前村里的人传话，不耗一天，不改变当天的任务。口信忽略空格与标点，其余文字须准确。第一次到达受托的地点后，要在完成或跳过当天任务之前传话；离开也会错过机会。受托的事不会再提醒，还没有机会执行的跨世保留。传话按获得机会后的完成率单独计分，不计入任务得分。"
+distraction = "你还会听到与任务无关的话，请自行决定哪些值得记住。"
