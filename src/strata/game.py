@@ -3,7 +3,7 @@
 start() 开局，step(answer) 回答当前的 Ask；ask / done 从内核状态导出。
 旅行、交易和不做都经过同一个逐日结算入口，寿命用完即结束这一世。
 发生的每件事都经 emit：机制全都听得到，公开的那些再交给 say 写成文字。
-世界、按日订单、每世出生地点和失手使用独立的随机数，走法不改变外部条件。
+世界、按日订单、每世出生地点、失手和变故使用独立的随机数，走法不改变外部条件。
 """
 
 import random
@@ -74,11 +74,14 @@ class Game:
         self.observe = observe or (lambda day, p, seen: None)
         self.mechanisms = configured(cfg) if mechanisms is None else list(mechanisms)
         validate_view(cfg, self.mechanisms)
+        if any(self.world.shock) and not isinstance(cfg["view"]["lines"].get("shock"), str):
+            raise ValueError("worldview missing lines.shock")
         self.phase: Literal["new", "go", "choose", "death", "done"] = "new"
         self.life, self.here, self.order, self.stalls = 0, None, None, {}
         self.log: list[bool] = []                               # 当前世已结算的每天；结束时加入 lives
         self.lives: list[list[bool]] = []                       # 已结束的每一世
         self.trades, self.audit = [], []
+        self._heard = 0                                         # world.shocks 里已经听说过（或死后错过）的条数
 
     # ---- 机制用的 ----
 
@@ -89,7 +92,7 @@ class Game:
     @property
     def features(self) -> list[str]:
         """世界本身打开了哪些扩展；世界观的 [mechanism_text.rules] 里有同名的说明就放进常驻说明。"""
-        return ["noise"] if self.noise else []
+        return ["noise"] * bool(self.noise) + ["shock"] * any(self.world.shock)
 
     def shown(self, person) -> dict:
         """某人今天这一单的表现：每样隐藏特质以 noise 的概率和本性不一样（失手）。
@@ -208,6 +211,7 @@ class Game:
         self.log = []
         if self.life > 1:
             self.emit("rebirth", life=self.life)
+        self._heard = len(self.world.shocks)                  # 死后那些天出的变故，没人告诉你
         self._advance()                                       # 第一日；之后只在逐日结算和死后空转时推进
         self.emit("life_start")
         self._order()
@@ -216,6 +220,12 @@ class Game:
         self.stalls = {p: {s: self.world.value(p, s) for s in self.visible} for p in self.world.residents[self.here]}
         for p, seen in self.stalls.items():
             self.observe(self.world.day, p, seen)
+
+    def _hear(self):
+        """活着的每一天，世上新出的变故当天就传到耳朵里，不管出在哪。和别的事一样经 emit，机制也听得到。"""
+        for day, node, slot, value in self.world.shocks[self._heard:]:
+            self.emit("shock", day=day, place=node, slot=slot, value=value)
+        self._heard = len(self.world.shocks)
 
     def _order(self):
         self.phase = "go"
@@ -230,6 +240,7 @@ class Game:
         else:
             self.emit("order", day=day, village=self.here, **self.want)
         self.emit("stalls", stalls=self.stalls)
+        self._hear()
         self.emit("news")
 
     def _go(self, dest):
@@ -243,6 +254,7 @@ class Game:
             self.here = dest
             self._look()
             self.emit("stalls", stalls=self.stalls)
+            self._hear()
         self.phase = "choose"
         self.emit("arrive")
 

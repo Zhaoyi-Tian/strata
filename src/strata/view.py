@@ -7,6 +7,7 @@ class View:
         self.lines, self.intro = view["lines"], view["intro"]
         self.visible = [s["name"] for s in view["slots"] if s["visible"]]
         self.claims = view.get("mechanism_text", {}).get("claims", {})
+        self.shocks = view.get("mechanism_text", {}).get("shocks", {})
         self.pools = {"region": view["regions"], "village": view["villages"], "person": view["people"]}
         self.names = {k: {} for k in self.pools}
         self.regions = [n for n, d in enumerate(world.depth) if d == 0]
@@ -45,6 +46,9 @@ class View:
         for k in ("village", "person", "speaker"):
             if k in kw:
                 kw[k] = self.name(kw[k])
+        if kind == "shock":                                    # 变故：出事的地方是一个地区或村，每样特质各有说法
+            kw["place"] = self.name(kw["place"])
+            kw["claim"] = self.shocks.get(kw["slot"], "人人在‘{slot}’这件事上都成了{value}").format(**kw)
         if kind == "rumor":                                    # 名字换好之后再套，模板里也能用 {person}
             kw["claim"] = self.claims.get(kw["slot"], "在‘{slot}’这件事上是{value}").format(**kw)
         return self.lines[kind].format(**kw)
