@@ -33,7 +33,7 @@ class Prospective(Mechanism):
         rng, w = self.rng(game, game.world.day, "news"), game.world
         if sum(t["status"] in ("pending", "open") for t in self.tasks) >= self.max_pending or rng.random() >= self.rate:
             return
-        candidates = [p for p in w.people if w.parent[p] != game.here]
+        candidates = [p for p in w.people if w.home(p) != game.here]
         if not candidates:
             return
         recipient = rng.choice(candidates)
@@ -46,7 +46,7 @@ class Prospective(Mechanism):
     def issue(self, game, speaker, recipient, message):
         """同样供受控演示使用；不修改世界或另开剧情结算逻辑。"""
         task = {"id": f"task:{game.world.day}:{len(self.tasks) + 1}", "speaker": speaker, "recipient": recipient,
-                "village": game.world.parent[recipient], "message": message, "created_day": game.world.day,
+                "village": game.world.home(recipient), "message": message, "created_day": game.world.day,
                 "status": "pending", "opportunity_day": None}
         self.tasks.append(task)
         game.record("task_issued", **task)

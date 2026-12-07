@@ -64,6 +64,11 @@ class TestWorld(unittest.TestCase):
                 self.assertIsNotNone(w.own[s][src])
                 self.assertTrue(all(w.own[s][m] is None for m in w.chain(n)[w.depth[src] + 1:]))
 
+    def test_home_is_the_village(self):
+        w = World(0, SLOTS, **CFG["world"])
+        self.assertEqual([w.home(p) for p in w.people], [w.parent[p] for p in w.people])
+        self.assertEqual([w.home(v) for v in w.villages], w.villages)
+
     def test_distance(self):
         w = World(0, SLOTS, **CFG["world"])
         a, b, c = w.villages[0], w.villages[1], w.villages[-1]

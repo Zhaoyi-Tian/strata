@@ -57,7 +57,7 @@ class Rumor(Mechanism):
                      "fabricated": claimed != fact["value"], "current_value": w.value(person, slot),
                      "stale": fact["value"] != w.value(person, slot)}
         game.record("rumor", **self.last)
-        game.emit("rumor", speaker=speaker, person=person, village=w.parent[person],
+        game.emit("rumor", speaker=speaker, person=person, village=w.home(person),
                   statement_day=day, slot=slot, value=claimed)
 
     def snapshot(self):
