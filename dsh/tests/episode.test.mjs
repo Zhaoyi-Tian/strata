@@ -100,6 +100,7 @@ for (const mode of ['full', 'reset', 'summary', 'state', 'rag', 'notes']) {
       assert.equal(result.eval_completed, true, result.error)
       assert.equal(result.daysPlayed, 8)
       assert.equal(result.termination, 'env_done')
+      assert.equal(result.protocol, 'daily-orders-v2')
       if (mode === 'full') assert.equal(result.calls, 8, 'no extra final-answer request')
       assert.deepEqual(result.score.lives.map(l => l.length), [4, 4])
       assert.equal(result.score.overall, 0) // scripted model always skips
@@ -138,6 +139,9 @@ for (const mode of ['full', 'reset', 'summary', 'state', 'rag', 'notes']) {
         assert.equal(result.daysPlayed, 8)
         const env = rows(join(result.runDir, 'env.jsonl'))
         const initial = env[0]
+        assert.equal(initial.protocol, 'part-a-v3')
+        assert.equal(result.protocol, 'part-a-v3')
+        assert.equal(JSON.parse(readFileSync(join(result.runDir, 'run.json'), 'utf8')).protocol, 'part-a-v3')
         const kinds = new Set(initial.mechanism_events.map(event => event.kind))
         for (const kind of ['rumor', 'task_issued', 'distraction']) {
           assert.ok(kinds.has(kind), `opening fixture actually emits ${kind}`)
@@ -148,7 +152,7 @@ for (const mode of ['full', 'reset', 'summary', 'state', 'rag', 'notes']) {
         assert.equal(textOf({ messages: startup }).split(initial.feedback).length - 1, 1,
           'the first request contains the complete opening feedback exactly once')
         for (const request of requests) {
-          for (const privateField of ['source_layer', 'mechanism_events', 'task_ids', 'fabricated', 'mechanism_config', 'part-a-v2']) {
+          for (const privateField of ['source_layer', 'mechanism_events', 'task_ids', 'fabricated', 'mechanism_config', 'part-a-v3']) {
             assert.ok(!JSON.stringify(request).includes(privateField), `${privateField} stays out of model input`)
           }
           const dynamic = request.request.messages.filter(message => message.source?.kind === 'runtime-context')

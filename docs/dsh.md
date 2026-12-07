@@ -51,7 +51,8 @@ node dsh/run.mjs \
 Part A 使用 `--config config/part-a.toml`，五项机制可独立开关，详见 [Part A](part-a.md)。
 `strata_step.action` 仍为一个字符串；启用前瞻任务时新增 `传话 <人名> <口信>`。
 新机制的正确对象、消息真假和委托状态只写评测日志，不进入模型工具结果或动态画面。
-`run.json` 记录实际机制配置及协议：全关为 `daily-orders-v2`，启用机制为 `part-a-v2`（v1 见 tag `part-a-v1`）。
+`run.json`、`summary.json` 和 `env.jsonl` 的开场记录保存实际协议：全关为 `daily-orders-v2`，启用机制为 `part-a-v3`。`run.json` 另保存实际机制配置。
+v3 的指称订单按发布时全部要求筛选人物本性；旧 v1/v2 结果仍按原协议报告，复现版本及解释边界见 [Part A](part-a.md)。
 最终 `score.mechanisms.prospective` 单列传话成绩，采购分数口径保持不变。
 
 切换上下文模式只改 `--mode`：`full`、`reset`、`summary`、`state`、`rag`、`notes`。每次都新建一局和一个 Session；不能把同一局中途改成另一种模式作为对照。
@@ -216,7 +217,7 @@ node dsh/run.mjs \
 每次运行在输出根目录下建一个唯一子目录：
 
 ```text
-run.json        运行参数与协议版本 daily-orders-v2
+run.json        运行参数与协议版本 daily-orders-v2 / part-a-v3
 config.json     最终生效的模型、上下文配置和请求上限（摘要继承值已展开）
 profile.yml     本次使用的 profile 原文
 api.jsonl       每次模型请求的完整消息/工具，以及返回流、思考、usage 和耗时

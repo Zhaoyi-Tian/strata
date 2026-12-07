@@ -380,12 +380,13 @@ class TestDshMechanisms(unittest.TestCase):
         episode = Episode(cfg, 2, stream)
         env = Env(cfg, seed=2)
         self.assertEqual(env.reset(), episode.initial["feedback"])
-        self.assertEqual(episode.initial["protocol"], "part-a-v2")
+        self.assertEqual(episode.initial["protocol"], "part-a-v3")
         while not env.done:
             feedback, _, _ = env.step("不做")
             if env.life_ended:
                 feedback += "\n" + env.step("继续")[0]
             packet = episode.step("不做")
+            self.assertEqual(packet["protocol"], "part-a-v3")
             self.assertEqual(packet["feedback"], feedback)
             self.assertEqual(packet["observation"], env.observation())
             for private in ("truth", "mechanism_events", "target", "fabricated", "task_ids"):
@@ -394,6 +395,7 @@ class TestDshMechanisms(unittest.TestCase):
                 self.assertNotIn("mechanism_scores", packet)
         self.assertEqual(packet["mechanism_scores"], env.game.mechanism_scores())
         records = [json.loads(line) for line in stream.getvalue().splitlines()]
+        self.assertEqual(records[0]["protocol"], "part-a-v3")
         self.assertTrue(all("truth" in record for record in records))
         self.assertIn("config", records[0])
         self.assertTrue(any(record.get("info", {}).get("mechanism_events") for record in records))
