@@ -22,7 +22,8 @@ class ReferenceOrders(Mechanism):
         w, slot = game.world, game.visible[0]
 
         def fits(person):
-            return all(w.value(person, s) == want[s] for s in game.visible)
+            # 发布时按本性筛选全部要求；路途变化和当次失手仍由实际结算决定。
+            return all(w.value(person, s) == required for s, required in want.items())
 
         candidates = [
             {"target": t["person"], "hops": 1,
