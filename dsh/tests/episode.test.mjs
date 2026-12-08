@@ -14,6 +14,7 @@ const rows = path => readFileSync(path, 'utf8').trim().split('\n').map(JSON.pars
 class Scripted extends LlmAdapter {
   step = 0
   normal = 0
+  injectedFaults = 0
   constructor(ctx, mode, behavior) { super(); this.ctx = ctx; this.mode = mode; this.behavior = behavior }
   async resolveModel(provider, model) {
     return { provider, id: model, name: model, context: { contextWindow: 1000000 },
@@ -27,10 +28,15 @@ class Scripted extends LlmAdapter {
     assert.ok(!JSON.stringify(request).includes('daily-orders-v2'), 'evaluation metadata stays out of prompts')
     assert.equal(request.maxTokens, 1536, 'normal calls and summaries share the configured output budget')
     assert.equal(request.reasoningEffort, 'low', 'all modes and summaries share the configured reasoning effort')
-    const names = request.tools.map(t => t.name)
+    const names = (request.tools ?? []).map(t => t.name)
     if (request.purpose === 'compaction') {
       assert.ok(this.mode === 'summary' || this.mode === 'state')
-      block = { type: 'text', text: 'Continue the current procurement game. Past observations may be outdated.' }
+      if (this.behavior === 'recover-compaction-tool' && this.injectedFaults === 0) {
+        this.injectedFaults++
+        block = { type: 'tool-call', id: ToolCallId('bad-compact-tool'), name: 'strata_step', arguments: JSON.stringify({ action: '找 船娘' }) }
+      } else {
+        block = { type: 'text', text: 'Continue the current procurement game. Past observations may be outdated.' }
+      }
     } else {
       this.normal++
       assert.equal(names.length, this.mode === 'notes' ? 11 : 1)
@@ -40,6 +46,13 @@ class Scripted extends LlmAdapter {
       else if (this.behavior === 'error') {
         yield { type: 'finish', reason: { kind: 'error', failure: { code: 'UPSTREAM', message: 'scripted API failure' } } }
         return
+      } else if (this.behavior === 'recover-malformed-json' && this.injectedFaults === 0) {
+        this.injectedFaults++
+        yield { type: 'finish', reason: { kind: 'error', failure: { code: 'MALFORMED_RESPONSE', message: 'DeepSeek Messages stream: tool input is invalid JSON' } } }
+        return
+      } else if (this.behavior === 'recover-plain-text' && this.injectedFaults === 0 && this.normal === 3) {
+        this.injectedFaults++
+        block = { type: 'text', text: 'strata_step({"action":"找 小褚"})' }
       } else {
         let name = 'strata_step', args = { action: '不做' }
         if (this.mode === 'notes') {
@@ -174,11 +187,31 @@ for (const mode of ['full', 'reset', 'summary', 'state', 'rag', 'notes']) {
   })
 }
 
-test('an early final answer is incomplete, with no ordinary zero score', async () => {
+test('an early final answer is incomplete after exhausting turn-continue retries, with no ordinary zero score', async () => {
   await trial('full', 'early', result => {
     assert.equal(result.eval_completed, false)
     assert.equal(result.score, null)
+    assert.equal(result.retries, 3)
     assert.match(result.error, /before the game ended/)
+  })
+})
+
+test('unified retry recovers mid-game plain-text action output, compaction tool calls, and malformed note JSON', async () => {
+  await trial('rag', 'recover-plain-text', result => {
+    assert.equal(result.eval_completed, true, result.error)
+    assert.equal(result.daysPlayed, 8)
+    assert.equal(result.retries, 1)
+  })
+  await trial('state', 'recover-compaction-tool', result => {
+    assert.equal(result.eval_completed, true, result.error)
+    assert.equal(result.daysPlayed, 8)
+    assert.equal(result.retries, 1)
+    assert.ok(result.summaryCalls >= 2)
+  })
+  await trial('notes', 'recover-malformed-json', result => {
+    assert.equal(result.eval_completed, true, result.error)
+    assert.equal(result.daysPlayed, 8)
+    assert.equal(result.retries, 1)
   })
 })
 

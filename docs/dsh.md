@@ -111,6 +111,12 @@ context:
   full:
     stopAtTokens: 81920       # null 表示不设插件阈值，由模型 API 容量限制
 
+  # 统一容错重试：同时覆盖流式/工具 JSON 解析失败、压缩误调工具、以及对局中途漏调工具只回文字。
+  retry:
+    maxAttempts: 3            # 单步或单次压缩最多重试次数；0 表示关闭重试
+    initialDelayMs: 500       # 网络/限流/5xx 的退避起始毫秒数；格式纠正类立即重试
+    maxDelayMs: 4000          # 单次退避等待上限
+
 # 三、运行限制：防止一局无限调用；达到上限记为未完成。
 maxRequests: 10000            # 包含正常模型请求和摘要请求
 
@@ -135,7 +141,9 @@ earlyDays: 20
 | `context.rag.topK` / `maxRecallTokens` | `rag` 每步最多召回的归档块数与 `<retrieved-history>` token 上限 |
 | `context.reset.resetAtTokens` | 用到多少 token 时清空早期历史（保留最近一步纯文本）；`null` 使用模型可用容量 |
 | `context.full.stopAtTokens` | 用到多少 token 时结束实验，记为上下文超限、`score: null`；`null` 时不设插件阈值 |
-| `maxRequests` | 整局模型请求次数上限，包含压缩调用；达到上限记为未完成 |
+| `context.retry.maxAttempts` | 单步或单次压缩的统一重试上限（流式/JSON 异常、压缩误调工具、中途纯文本漏调工具）；`0` 关闭 |
+| `context.retry.initialDelayMs` / `maxDelayMs` | 网络、限流或 5xx 重试的指数退避毫秒范围（格式与协议纠正立即重采样） |
+| `maxRequests` | 整局模型请求次数上限，包含压缩调用与重试；达到上限记为未完成 |
 | `earlyDays` | 第二世起每世开头统计重生适应成单率的天数 |
 
 `AtTokens` 都是**当前上下文已用量的绝对阈值**。不是剩余量，也不是整局累计 token 消耗。
@@ -197,7 +205,7 @@ node dsh/run.mjs \
 | `notes` | `strata_step` 加上下文插件的 10 个笔记、历史和换窗工具 |
 
 没有 shell、文件读写、Web、MCP、技能、子代理、todo、自动标题、PTC、官方 compaction、结果裁剪、spill 或图像 offload。
-没有自动 API 重试。不会把本地评测日志上传为额外的 DeepSeek Session-log 字段。
+统一容错重试由 `dsh-strata` 的 `context.retry` 控制并逐次记录在 Session 日志与 `summary.json` 的 `retries` 字段中。不会把本地评测日志上传为额外的 DeepSeek Session-log 字段。
 任何一个启用的插件未能激活都会终止运行，避免声称在测 summary，实际却退化成 full。
 
 ## 环境和记忆的边界
@@ -223,7 +231,7 @@ profile.yml     本次使用的 profile 原文
 api.jsonl       每次模型请求的完整消息/工具，以及返回流、思考、usage 和耗时
 env.jsonl       每次游戏动作、反馈、内部事件、动作后的 truth；仅供评测
 sessions/       dsh 原生 Session 日志，包括原始思考、笔记、换窗、摘要、状态台账与归档召回片段（供轨迹归因）
-summary.json    完成状态、成绩、调用次数（summaryCalls / resets / windows）、usage、错误和 Session ID
+summary.json    完成状态、成绩、调用次数（summaryCalls / resets / windows / retries）、usage、错误和 Session ID
 ```
 
 只有环境整局结束，且 runner 在下一步边界正常停止 AgentLoop，`eval_completed` 才为真并输出 `score`，

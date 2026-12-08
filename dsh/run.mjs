@@ -7,8 +7,13 @@ import { parseArgs } from 'node:util'
 import { load as loadYaml } from 'js-yaml'
 import { boot } from '@deepseek-ai/dsh-app-boot'
 import { BlockAssembler, createUserMessage } from '@deepseek-ai/dsh-llm'
-import { SessionId } from '@deepseek-ai/dsh-session'
-import { Config as ContextConfig, resolveConfig as resolveContextConfig } from 'dsh-strata'
+import { pluginRecordOf, SessionId } from '@deepseek-ai/dsh-session'
+import {
+  Config as ContextConfig,
+  registerTurnContinueGuard,
+  resolveConfig as resolveContextConfig,
+  RETRY_RECORD,
+} from 'dsh-strata'
 
 export const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const profilePath = fileURLToPath(new URL('./profile.yml', import.meta.url))
@@ -69,6 +74,10 @@ export async function runEpisode(input = {}, { setup, signal } = {}) {
       stoppedAtGameEnd = true
       return Promise.resolve({ kind: 'reject' })
     }, { prepend: true })
+    registerTurnContinueGuard(ctx, options.context.retry, {
+      isDone: () => Boolean(ctx.get('strataGame').current.done),
+      prompt: '对局尚未结束。请直接调用 strata_step 工具（或在 notes 模式下调用记忆工具）继续操作，不要只输出普通文字或把 strata_step(...) 写成文本。',
+    })
     agent = await ctx.get('agentLoop').create(SessionId(`strata-${randomUUID()}`), {
       provider, model, maxTokens: maxOutputTokens, reasoningEffort,
     }, { cwd: options.projectRoot })
@@ -157,6 +166,7 @@ function summarizeRun(options, { game, agent, calls, error, reason, stoppedAtGam
     resets: events.filter(event => event.type === 'user/message' && event.data.source?.kind === 'context-reset').length,
     windows: events.filter(event => event.type === 'user/message' && event.data.source?.kind === 'context-window'
       && event.data.source?.event === 'open').length,
+    retries: events.filter(event => pluginRecordOf(event)?.type === RETRY_RECORD).length,
     usage, callsWithoutUsage: calls.filter(call => call.usage === undefined).length,
     score: completed ? { overall: mean(all), perLife: lives.map(mean), rebirthEarly: mean(early), earlyDays, lives,
       mechanisms: current.mechanism_scores ?? {} } : null,

@@ -91,11 +91,10 @@ export async function apply(ctx, options) {
   ctx.systemPrompt.section({
     name: 'strata-rules', order: 0, complete: true, interpolate: false,
     text: `你在玩一个持续到整局结束的采办游戏。目标是最大化每天成单率。\n`
-      + `下面动作说明里的“每一步只回一个动作”约束 strata_step 的 action 字段。实际请调用 strata_step 工具，`
-      + `不要用普通文字代替动作。\n`
-      + `请持续操作到 strata_step 返回“整局结束”，再给最终答复。死亡与重生由环境自动推进。\n\n`
-      + initial.instructions
-      + `\n\n切记：每一轮必须调用 strata_step 工具提交动作，切勿只输出普通文字（直接输出文字会导致对局中断）。`,
+      + `下面动作说明里的“每一步只回一个动作”约束 strata_step 工具的 action 参数格式。推进游戏必须真正调用 strata_step 工具（如 {"action": "找 <人名>"}），切勿把动作词或 strata_step(...) 当成普通聊天文字输出；若当前模式提供笔记或历史工具，可按需先调用这些工具。\n`
+      + `请持续通过工具操作到 strata_step 返回“整局结束”，再给出最终文字答复。死亡与重生由环境自动推进。\n`
+      + `唯一例外：当收到系统发出的上下文压缩整理指令（要求生成摘要或状态台账）时，请暂停游戏动作，严格按该指令仅输出纯文本整理结果，不要调用任何工具。\n\n`
+      + initial.instructions,
   })
   ctx.systemPrompt.context({
     name: 'strata-current', order: 0, required: true, interpolate: false,
