@@ -1,0 +1,19 @@
+# 变得慢、要记的也多的世界：more-memory（每村 8 人、两个隐藏特质）加上 slow（人约 100 天一变、两世隔 100 天）。
+# 记得久值多少（uv run python -m stratabench.span，4 世 × 40 天，16 个 seed；3 个点以内的差别在 seed 波动之内）：
+#                             随便找  只记近 10 天  只记本世  全记   全知    记得更久  记得前世（重生头 20 天）
+#   more-memory（10 天, 隔 300） 23%    52%          50%      51%    80%     -0.9      +1.8
+#   40 天, 隔 100               17%    51%          53%      60%    80%     +8.6      +14.0
+#   本配置（100 天, 隔 100）     26%    54%          54%      62%    78%     +7.1      +19.0
+# 用法：uv run python -m stratabench.span --config config/slow-more-memory.toml
+#       node dsh/run.mjs --config config/slow-more-memory.toml ...
+
+worldview = "config/worldview-2hidden.toml"
+
+[world]
+size = [3, 3, 8]        # 地区数、每个地区几个村、每个村几个人
+tau = 100               # 人平均隔 100 ~ 500 天变一次
+
+[game]                  # 和评测一致：4 世 × 40 天
+lives = 4
+life = 40
+gap = 100
